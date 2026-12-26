@@ -49,20 +49,32 @@ function minimalPlugins() {
 function createHost(plugins = minimalPlugins()) {
   const source = { id: 'minimal', order: 4, plugins }
   const registrations = []
+  const disposed = []
   const effects = []
+  const listeners = new Map()
   const ctx = {
     loader: { entries: () => [{ options: { name: '@deepseek-ai/dsh-agent-preset', config: source } }] },
     agentPresets: {
       register: async definition => {
         registrations.push(definition)
-        return () => {}
+        return () => { disposed.push(definition.id) }
       },
     },
     effect: (fn, label) => {
       effects.push({ fn, label })
     },
+    on: (event, listener) => {
+      const list = listeners.get(event) ?? []
+      list.push(listener)
+      listeners.set(event, list)
+      return () => {}
+    },
+    logger: { warn: () => {} },
   }
-  return { ctx, registrations, effects, source }
+  const emit = (event, ...args) => {
+    for (const listener of listeners.get(event) ?? []) listener(...args)
+  }
+  return { ctx, registrations, disposed, effects, source, emit }
 }
 
 function namesOf(plugins) {
@@ -73,11 +85,17 @@ function rowsNamed(plugins, name) {
   return plugins.filter(row => row && row.name === name)
 }
 
+function volatile(value) {
+  return { value, get() { return this.value } }
+}
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+
 test('component metadata and config defaults', () => {
   assert.equal(component.name, 'dsh-better-minimal-preset')
   assert.deepEqual(component.inject, ['loader', 'agentPresets'])
   assert.equal(typeof component.Config, 'function')
-  assert.deepEqual(component.Config({}), {
+  assert.deepEqual(readConfig(component.Config({})), {
     web: true,
     plus: true,
     fetch: true,
@@ -92,10 +110,7 @@ test('default config registers both presets from one minimal snapshot', async ()
   await component.apply(ctx, {})
 
   assert.deepEqual(registrations.map(preset => preset.id), ['better-minimal-web', 'better-minimal-plus'])
-  assert.deepEqual(effects.map(effect => effect.label), [
-    'dsh-better-minimal-preset.web-registration',
-    'dsh-better-minimal-preset.plus-registration',
-  ])
+  assert.deepEqual(effects.map(effect => effect.label), ['dsh-better-minimal-preset.presets'])
 
   const [webPreset, plusPreset] = registrations
   assert.equal(webPreset.name, '极简 + 联网搜索')
@@ -162,7 +177,7 @@ test('web and plus switches register each preset independently', async () => {
 })
 
 test('both switches off register nothing and do not read the minimal declaration', async () => {
-  const { ctx, registrations, effects } = createHost()
+  const { ctx, registrations } = createHost()
   ctx.loader.entries = () => {
     throw new Error('should not be read when both presets are off')
   }
@@ -170,7 +185,38 @@ test('both switches off register nothing and do not read the minimal declaration
   await component.apply(ctx, { web: false, plus: false })
 
   assert.equal(registrations.length, 0)
-  assert.equal(effects.length, 0)
+})
+
+test('volatile config changes re-register presets without a restart', async () => {
+  const web = volatile(true)
+  const plus = volatile(true)
+  const fetch = volatile(true)
+  const searchTimeoutMs = volatile(60000)
+  const host = createHost()
+
+  await component.apply(host.ctx, { web, plus, fetch, searchTimeoutMs })
+  assert.deepEqual(host.registrations.map(preset => preset.id), ['better-minimal-web', 'better-minimal-plus'])
+
+  // Turn the web preset off: both old presets are disposed, only plus is registered again.
+  web.value = false
+  host.emit('loader/volatile-update', [['web']])
+  await tick()
+  assert.deepEqual(host.disposed, ['better-minimal-web', 'better-minimal-plus'])
+  assert.deepEqual(host.registrations.slice(2).map(preset => preset.id), ['better-minimal-plus'])
+
+  // A shared tool option change rebuilds the remaining preset with the new options.
+  fetch.value = false
+  host.emit('loader/volatile-update', [['fetch']])
+  await tick()
+  const latest = host.registrations.at(-1)
+  assert.equal(latest.id, 'better-minimal-plus')
+  assert.doesNotMatch(latest.description, /web_fetch/)
+  assert.deepEqual(rowsNamed(latest.plugins, TOOL_WEB)[0].config, { fetch: false, searchTimeoutMs: 60000 })
+
+  // Fiber cleanup disposes the preset that is still active.
+  const cleanup = host.effects.find(effect => effect.label === 'dsh-better-minimal-preset.presets').fn()
+  cleanup()
+  assert.equal(host.disposed.at(-1), 'better-minimal-plus')
 })
 
 test('rows already present in the source composition are reused, not duplicated', async () => {
@@ -219,12 +265,14 @@ test('a missing minimal declaration fails the component when a preset is enabled
     loader: { entries: () => [] },
     agentPresets: { register: async () => () => {} },
     effect: () => {},
+    on: () => () => {},
+    logger: { warn: () => {} },
   }
   const expected = /dsh-better-minimal-preset: cannot find the shipped "minimal" preset declaration in the Loader tree/
   await assert.rejects(() => component.apply(ctx, {}), expected)
 })
 
-test('readConfig falls back to defaults for missing or invalid values', () => {
+test('readConfig unwraps volatile references and falls back to defaults', () => {
   assert.deepEqual(readConfig({}), {
     web: true,
     plus: true,
@@ -236,5 +284,16 @@ test('readConfig falls back to defaults for missing or invalid values', () => {
     plus: false,
     fetch: false,
     searchTimeoutMs: DEFAULT_SEARCH_TIMEOUT_MS,
+  })
+  assert.deepEqual(readConfig({
+    web: volatile(false),
+    plus: volatile(false),
+    fetch: volatile(false),
+    searchTimeoutMs: volatile(1234),
+  }), {
+    web: false,
+    plus: false,
+    fetch: false,
+    searchTimeoutMs: 1234,
   })
 })

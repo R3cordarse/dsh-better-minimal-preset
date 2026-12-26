@@ -40,9 +40,9 @@ fetch: true          # 两个预设是否提供 web_fetch
 searchTimeoutMs: 60000
 ```
 
-在插件管理页本组合包的组件配置表单里调整这些字段：
+在插件管理页打开本组合包的**设置**标签页，组件配置表单里有「极简 + 联网搜索」「不极简的极简模式」「提供 web_fetch」「web_search 超时」四个控件（由 `client.js` 通过插槽注册，表单读取 `.volatile()` 配置字段）：
 
-- 关闭 `web` / `plus` 并保存后，组件重新激活，不再注册对应预设；新会话看不到它，已有会话不受影响。
+- 关闭 `web` / `plus` 后立即重新注册预设（无需重启 Host）；新会话看不到被关闭的预设，已有会话不受影响。
 - 两个预设共用 `fetch` 与 `searchTimeoutMs`。
 - 也可以在当前 profile 的 `cordis.patch.yml` 里按行 id 覆盖（`config` 整体替换，未写的字段使用插件默认值）：
 
@@ -58,6 +58,7 @@ searchTimeoutMs: 60000
 
 - 两个预设 id 为 `better-minimal-web`（顺序 6）与 `better-minimal-plus`（顺序 8），显示名分别为「极简 + 联网搜索」「不极简的极简模式」。
 - `web` / `plus` 默认都打开；两个都关时组件不读取 `minimal`，也不注册任何预设。
+- 四个配置字段都是 `.volatile()`；组件在 `loader/volatile-update` 时清理旧预设并按新配置重新注册。
 - 如果源 `minimal` 里已经有 `@deepseek-ai/dsh-tool-web` 或 `@deepseek-ai/dsh-tool-fs-search` 行，组件会沿用那一行，不再插入重复行。
 - `plus` 预设不写 `applyPatch` 开关：`@deepseek-ai/dsh-tool-fs` 的 `applyPatch` 默认取 `edit` 的值，开启 `edit` 即提供 `apply_patch`。
 - 两个预设都不含 `AGENTS.md` / `CLAUDE.md` 指令加载（`dsh-agent-instructions`）、skills（`skill-filesystem` / `tool-skill`）、`fs-observation-policy`、plan mode、todo、subagent 等行。
@@ -67,6 +68,8 @@ searchTimeoutMs: 60000
 ## 插件页展示
 
 插件管理页与组件行的标题、描述来自 locale 元信息（`locale/zh.json`、`locale/en.json`），`package.json` 的 `description` 只在 locale 缺失时兜底；其他界面语言按语言链回退到 `en.json`。改动这些文件后需要重新安装插件（或重新发布后再安装）才会在插件页生效。
+
+`client.js` 是浏览器半区（`package.json` 的 `./client` 导出与 `dsh.client` 声明），只在设置页注册 `plugins.bundle.config` 表单；它通过共享的 `configForms` 服务读写条目 `better-minimal-host` 的配置，物料文本走 `locale` 服务（`en` / `zh` 词典）。
 
 ## 开发
 
