@@ -1,0 +1,48 @@
+{
+  "name": "dsh-better-minimal-preset",
+  "version": "1.0.0",
+  "description": "Better minimal agent presets for DeepSeek Harness: one component registers minimal + web tools and minimal + file and web tools, each toggled in the component settings.",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "agent-preset",
+    "minimal",
+    "web-search"
+  ],
+  "author": "R3cordarse",
+  "license": "MIT",
+  "dependencies": {
+    "@deepseek-ai/schemastery": ">=3.18.4 <4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/R3cordarse/dsh-better-minimal-preset.git"
+  },
+  "homepage": "https://github.com/R3cordarse/dsh-better-minimal-preset#readme",
+  "bugs": {
+    "url": "https://github.com/R3cordarse/dsh-better-minimal-preset/issues"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Better minimal presets",
+    "description": "Adds tools to the minimal composition shipped with DeepSeek Harness, with a switch for each preset: Minimal + web search provides web_search and web_fetch; Minimal without minimal also adds read, read_image, write, edit, apply_patch, glob, and grep file tools. Toggle them in the component settings and pick a preset when starting a new session."
+  }
+}

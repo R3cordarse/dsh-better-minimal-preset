@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "更好的极简模式",
+    "description": "在 DSH 自带的 minimal 预设上增加工具，可分别开关两个预设：「极简 + 联网搜索」提供 web_search、web_fetch；「不极简的极简模式」再加上 read、read_image、write、edit、apply_patch、glob、grep 文件工具。在插件管理的组件配置里开关，新建会话时在预设选择器中选择。"
+  }
+}

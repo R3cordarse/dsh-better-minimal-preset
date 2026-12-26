@@ -1,0 +1,15 @@
+# Bundle patch: mount the single host-plugin component that registers both
+# better-minimal presets. The component reads the live `minimal` declaration
+# from the Loader at startup, so a DSH change to `minimal` flows into both
+# presets on the next Host start or profile recomposition.
+#
+# `web` and `plus` are the per-preset switches shown in the component's
+# settings form; `fetch` and `searchTimeoutMs` are shared by both presets.
+- insert:
+    - id: better-minimal-host
+      name: 'dsh-better-minimal-preset'
+      config:
+        web: true
+        plus: true
+        fetch: true
+        searchTimeoutMs: 60000
