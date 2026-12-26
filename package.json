@@ -1,6 +1,6 @@
 {
   "name": "dsh-better-minimal-preset",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Better minimal agent presets for DeepSeek Harness: one component registers minimal + web tools and minimal + file and web tools, each toggled in the component settings.",
   "type": "module",
   "main": "./lib/index.js",

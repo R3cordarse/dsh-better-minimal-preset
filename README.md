@@ -36,14 +36,11 @@ bundle 默认给组件传入：
 ```yaml
 web: true            # 注册「极简 + 联网搜索」
 plus: true           # 注册「不极简的极简模式」
-fetch: true          # 两个预设是否提供 web_fetch
-searchTimeoutMs: 60000
 ```
 
-在插件管理页打开本组合包的**设置**标签页，组件配置表单里有「极简 + 联网搜索」「不极简的极简模式」「提供 web_fetch」「web_search 超时」四个控件（由 `client.js` 通过插槽注册，表单读取 `.volatile()` 配置字段）：
+在插件管理页打开本组合包的**设置**标签页，只有两个预设开关：「极简 + 联网搜索」与「不极简的极简模式」（由 `client.js` 通过插槽注册，表单读取 `.volatile()` 配置字段）：
 
-- 关闭 `web` / `plus` 后立即重新注册预设（无需重启 Host）；新会话看不到被关闭的预设，已有会话不受影响。
-- 两个预设共用 `fetch` 与 `searchTimeoutMs`。
+- 开关直接控制是否注册对应预设；关闭后立即重新注册（无需重启 Host），新会话看不到被关闭的预设，已有会话不受影响。
 - 也可以在当前 profile 的 `cordis.patch.yml` 里按行 id 覆盖（`config` 整体替换，未写的字段使用插件默认值）：
 
 ```yaml
@@ -53,12 +50,13 @@ searchTimeoutMs: 60000
 ```
 
 - 关闭插件行（`disabled: true` 或插件管理开关）则两个预设都不注册。
+- 组件没有 `fetch` / `searchTimeoutMs` 配置项：两个预设的 web 工具行固定启用 `web_fetch`、`searchTimeoutMs: 60000`。
 
 ## 预设细节
 
 - 两个预设 id 为 `better-minimal-web`（顺序 6）与 `better-minimal-plus`（顺序 8），显示名分别为「极简 + 联网搜索」「不极简的极简模式」。
 - `web` / `plus` 默认都打开；两个都关时组件不读取 `minimal`，也不注册任何预设。
-- 四个配置字段都是 `.volatile()`；组件在 `loader/volatile-update` 时清理旧预设并按新配置重新注册。
+- `web` / `plus` 两个配置字段都是 `.volatile()`；组件在 `loader/volatile-update` 时清理旧预设并按新配置重新注册。
 - 如果源 `minimal` 里已经有 `@deepseek-ai/dsh-tool-web` 或 `@deepseek-ai/dsh-tool-fs-search` 行，组件会沿用那一行，不再插入重复行。
 - `plus` 预设不写 `applyPatch` 开关：`@deepseek-ai/dsh-tool-fs` 的 `applyPatch` 默认取 `edit` 的值，开启 `edit` 即提供 `apply_patch`。
 - 两个预设都不含 `AGENTS.md` / `CLAUDE.md` 指令加载（`dsh-agent-instructions`）、skills（`skill-filesystem` / `tool-skill`）、`fs-observation-policy`、plan mode、todo、subagent 等行。

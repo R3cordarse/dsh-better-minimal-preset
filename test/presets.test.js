@@ -98,8 +98,6 @@ test('component metadata and config defaults', () => {
   assert.deepEqual(readConfig(component.Config({})), {
     web: true,
     plus: true,
-    fetch: true,
-    searchTimeoutMs: 60000,
   })
 })
 
@@ -118,6 +116,12 @@ test('default config registers both presets from one minimal snapshot', async ()
   assert.match(webPreset.description, /web_search/)
   assert.match(webPreset.description, /web_fetch/)
   assert.deepEqual(namesOf(webPreset.plugins), [PERSONA, TOOL_FS, TOOL_WEB, 'cordis:group', 'cordis:group'])
+  for (const preset of [webPreset, plusPreset]) {
+    assert.deepEqual(rowsNamed(preset.plugins, TOOL_WEB)[0].config, {
+      fetch: true,
+      searchTimeoutMs: DEFAULT_SEARCH_TIMEOUT_MS,
+    })
+  }
 
   assert.equal(plusPreset.name, '不极简的极简模式')
   assert.equal(plusPreset.order, 8)
@@ -152,20 +156,6 @@ test('default config registers both presets from one minimal snapshot', async ()
   assert.deepEqual(source, before)
 })
 
-test('fetch and searchTimeoutMs are shared by both presets', async () => {
-  const { ctx, registrations } = createHost()
-  await component.apply(ctx, { fetch: false, searchTimeoutMs: 1234 })
-
-  for (const preset of registrations) {
-    assert.doesNotMatch(preset.description, /web_fetch/)
-    assert.match(preset.description, /web_search 联网能力/)
-    assert.deepEqual(rowsNamed(preset.plugins, TOOL_WEB)[0].config, {
-      fetch: false,
-      searchTimeoutMs: 1234,
-    })
-  }
-})
-
 test('web and plus switches register each preset independently', async () => {
   const webOnly = createHost()
   await component.apply(webOnly.ctx, { web: true, plus: false })
@@ -190,11 +180,9 @@ test('both switches off register nothing and do not read the minimal declaration
 test('volatile config changes re-register presets without a restart', async () => {
   const web = volatile(true)
   const plus = volatile(true)
-  const fetch = volatile(true)
-  const searchTimeoutMs = volatile(60000)
   const host = createHost()
 
-  await component.apply(host.ctx, { web, plus, fetch, searchTimeoutMs })
+  await component.apply(host.ctx, { web, plus })
   assert.deepEqual(host.registrations.map(preset => preset.id), ['better-minimal-web', 'better-minimal-plus'])
 
   // Turn the web preset off: both old presets are disposed, only plus is registered again.
@@ -204,19 +192,17 @@ test('volatile config changes re-register presets without a restart', async () =
   assert.deepEqual(host.disposed, ['better-minimal-web', 'better-minimal-plus'])
   assert.deepEqual(host.registrations.slice(2).map(preset => preset.id), ['better-minimal-plus'])
 
-  // A shared tool option change rebuilds the remaining preset with the new options.
-  fetch.value = false
-  host.emit('loader/volatile-update', [['fetch']])
-  await tick()
-  const latest = host.registrations.at(-1)
-  assert.equal(latest.id, 'better-minimal-plus')
-  assert.doesNotMatch(latest.description, /web_fetch/)
-  assert.deepEqual(rowsNamed(latest.plugins, TOOL_WEB)[0].config, { fetch: false, searchTimeoutMs: 60000 })
-
   // Fiber cleanup disposes the preset that is still active.
   const cleanup = host.effects.find(effect => effect.label === 'dsh-better-minimal-preset.presets').fn()
   cleanup()
   assert.equal(host.disposed.at(-1), 'better-minimal-plus')
+
+  // Turning the remaining switch off registers nothing.
+  plus.value = false
+  host.emit('loader/volatile-update', [['plus']])
+  await tick()
+  assert.equal(host.registrations.length, 3)
+  assert.equal(host.disposed.length, 3)
 })
 
 test('rows already present in the source composition are reused, not duplicated', async () => {
@@ -227,7 +213,7 @@ test('rows already present in the source composition are reused, not duplicated'
   )
   const { ctx, registrations } = createHost(plugins)
 
-  await component.apply(ctx, { fetch: true })
+  await component.apply(ctx, {})
 
   const [webPreset, plusPreset] = registrations
   for (const preset of [webPreset, plusPreset]) {
@@ -276,24 +262,16 @@ test('readConfig unwraps volatile references and falls back to defaults', () => 
   assert.deepEqual(readConfig({}), {
     web: true,
     plus: true,
-    fetch: true,
-    searchTimeoutMs: DEFAULT_SEARCH_TIMEOUT_MS,
   })
-  assert.deepEqual(readConfig({ web: false, plus: false, fetch: false, searchTimeoutMs: 0 }), {
+  assert.deepEqual(readConfig({ web: false, plus: false }), {
     web: false,
     plus: false,
-    fetch: false,
-    searchTimeoutMs: DEFAULT_SEARCH_TIMEOUT_MS,
   })
   assert.deepEqual(readConfig({
     web: volatile(false),
     plus: volatile(false),
-    fetch: volatile(false),
-    searchTimeoutMs: volatile(1234),
   }), {
     web: false,
     plus: false,
-    fetch: false,
-    searchTimeoutMs: 1234,
   })
 })

@@ -4,12 +4,10 @@
 # presets on the next Host start or profile recomposition.
 #
 # `web` and `plus` are the per-preset switches shown in the component's
-# settings form; `fetch` and `searchTimeoutMs` are shared by both presets.
+# settings form. There is no other configuration.
 - insert:
     - id: better-minimal-host
       name: 'dsh-better-minimal-preset'
       config:
         web: true
         plus: true
-        fetch: true
-        searchTimeoutMs: 60000
